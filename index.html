@@ -1022,15 +1022,17 @@ body:has(#titleModal:not([hidden])) .wrap>:not(.screen),body:has(#titleModal:not
     </nav>
     <p class="tt-note" id="saveNote" hidden></p>
   </div>
-  <footer class="tt-foot"><span class="tt-ver">プロトタイプ v0.39.0 · HD-2D</span><span>1日が終わるたびに、このブラウザに自動で保存します</span><span>© Fuch.io</span></footer>
+  <footer class="tt-foot"><span class="tt-ver">プロトタイプ v0.39.1 · HD-2D</span><span>1日が終わるたびに、このブラウザに自動で保存します</span><span>© Fuch.io</span></footer>
   <div class="tt-how" id="howWin" hidden>
     <div class="tt-how-box" role="dialog" aria-label="あそびかた">
       <b class="sl-name">あそびかた</b>
       <p>王様は戦いません。街を建て、冒険者を送り出し、帰りを待つだけ。冒険者は毎朝、自分の足で街を歩いて準備をします。</p>
       <ol class="how">
-        <li>冒険者は 家 → 公園 → 広場の立て札 → 店 → 城門 の順に歩いて出発します。</li>
-        <li>建物の置き場所が、そのまま出発時刻になります。遅いと洞窟を探索できません。</li>
-        <li>毎朝、立て札に貼る依頼を選びます。冒険者は自分に合う依頼を取って出かけ、翌朝の報告書で結果を知ります。</li>
+        <li>毎朝、立て札に貼る依頼を選びます。冒険者は自分に合う依頼を取って出かけ、夕方の報告書で一日の結果がわかります。</li>
+        <li>はじめは「南のほうを探索する」などで、まわりのダンジョンの入口を探してもらいます。</li>
+        <li>ダンジョンの親玉を倒すと精霊石が手に入り、王様の位が上がります。建てられる施設や、なれる職業が増えます。</li>
+        <li>冒険者は 家 → 公園 → 立て札 → 店 → 城門 と歩いて出発します。建物の置き場所しだいで、出発の時刻が変わります。</li>
+        <li>精霊石を4つ集めると、最後の戦いが待っています。</li>
       </ol>
       <button class="tm-btn sm" id="howClose">とじる</button>
     </div>
@@ -1119,8 +1121,8 @@ body:has(#titleModal:not([hidden])) .wrap>:not(.screen),body:has(#titleModal:not
 <script>
 /*SIM-START*/
 const W=24,H=15;
-const DAY_START=360, LEAVE=420, RETURN_TIME=1020, DAY_END=1200, TRAVEL=40;
-const WALK=9, SLOW=18, PARK_CAP=4, ENC=40;
+const DAY_START=360, LEAVE=420, RETURN_TIME=1020, DAY_END=1200;
+const WALK=9, SLOW=18, PARK_CAP=4;
 const GATE={x:12,y:14}, CASTLE_DOOR={x:12,y:3}, PLAZA={x:12,y:7};
 const BUILD={
   house:{name:'民家',cost:150,max:12,desc:'家族が住む。若者がひとり冒険者になる。建てられる数は王様の位で決まる'},
@@ -1238,7 +1240,7 @@ function newState(rng){
   ruin(S); syncBoard(S);
   return S;
 }
-// 章ごとの冒険者の上限（民家1軒につき冒険者1人）。章が進むと増える
+// 王様の位ごとの冒険者の上限（民家1軒につき冒険者1人）。位が上がると増える
 const ADV_CAP=[3,3,5,6,7,8];
 const advCap=S=>ADV_CAP[Math.min(S.chapter||1,ADV_CAP.length-1)];
 function count(S,type){return S.b.filter(b=>b.type===type).length;}
@@ -1246,7 +1248,7 @@ function at(S,x,y){return S.b.find(b=>b.x===x&&b.y===y)||null;}
 function first(S,type){return S.b.find(b=>b.type===type)||null;}
 // ================= 荒れた城下町：荒れ地と荒れた道 =================
 // 空き地のほとんどは荒れ地。大工が片づけると建てられるようになり、時のかけらが出る。配置はプレイごとに変わる
-const MASTER_ELEM=[30,45]; // 主を倒したときに王様が受け取る時のかけら（エリアごと）
+const MASTER_ELEM=[30,45,60,75]; // 主を倒したときに王様が受け取る時のかけら（エリアごと）
 const START_ELEM=150, ELEM_K=.6;   // 最初の手持ちと、冒険で持ち帰る時のかけらの倍率（整地で出るぶん、冒険のぶんを減らした）
 const WASTE={grass:{n:'草むら',work:50,elem:[4,7]},rubble:{n:'がれき',work:120,elem:[14,20]},rock:{n:'大岩',work:240,elem:[32,44]}};
 const OPEN_LOTS=[[11,4],[13,4],[10,7],[14,7]];   // 城の前と広場のわきの、最初から使える空き地
@@ -1348,7 +1350,7 @@ function cancelOrder(S,site){
   if(site.done>0||site.stage)return 'もう工事が始まっている';
   S.sites=S.sites.filter(x=>x!==site); S.elem+=site.paid; for(const c of S.carps)if(c.site===site.id)c.site=null; return null;
 }
-// 大工を増やせるのは2章から。1章のあいだは1人でやりくりする
+// 大工を増やせるのは王様の位2から。それまでは1人でやりくりする
 const hireLock=S=>(S.chapter||1)<2?'精霊石をひとつ手に入れると雇えるようになる':S.carps.length>=CARP_MAX?'これ以上は雇えない':null;
 function hireCarp(S){
   if(hireLock(S))return hireLock(S);
@@ -1513,7 +1515,6 @@ const DOJO_END=1020, DOJO_RATE=.7;
 // ================= 店の品ぞろえ・投資・おさがり =================
 // 店は入荷している段階までしか売らない。王様が時のかけらを投資すると、次の段階が入荷する
 const price=lv=>60+lv*30;                 // 段階 lv の装備から、次の段階に買い替える値段
-const ITEMS={weapon:WEAPONS,armor:ARMORS};
 const MAX_TIER=6;
 const investCost=(S,l)=>{const n=S.stock[l]; return n<4?40+n*40:100+n*60;}; // 系統ごとに 40・80・120・160、5段階めから340・400
 // 3段階めから先に入荷するのに要る品（脇道の部屋で見つかる）。2段階までは時のかけらだけで入荷できる
@@ -1536,7 +1537,6 @@ function invest(S,l){
   const k=investLock(S,l); if(k)return k; const c=investCost(S,l); if(S.elem<c)return `${RES}が足りない`;
   S.elem-=c; S.stockNext=S.stockNext||{}; S.stockNext[l]=true; return null; // 品物が届くのは翌朝
 }
-const tierOf=(a,type)=>type==='weapon'?a.wlv:a.alv;
 const usedPrice=tier=>Math.round(price(tier-1)*.6);
 // ---- 持ち物と装備 ----
 function applyGear(a,l,t,sg){const g=gearStat(l,t); a.atk+=sg*g.atk; if(g.mag)a.mag=(a.mag||0)+sg*g.mag; a.def+=sg*g.def; a.hpMax+=sg*g.hp; a.hp=Math.max(1,Math.min(a.hpMax,a.hp+sg*g.hp));}
@@ -1687,7 +1687,7 @@ function winnableP(S,a,m,slack){
   return M.every(x=>{const hurt=rounds*(Math.max(1,m.atk-x.def)*(m.hits||1)/M.length*1.25+aura+coldOf(x,m))*(PP(x).dmg||1)-heal/M.length; return x.hp-hurt>x.hpMax*slack;});
 }
 // ================= 依頼の掲示 =================
-// 王様は毎朝、出せる依頼の中から立て札に貼るものを選ぶ（1章3枚、2章4枚）。冒険者は立て札に着いた順に、自分に合う依頼を1つ取る
+// 王様は毎朝、出せる依頼の中から立て札に貼るものを選ぶ（位1で3枚、位が上がるごとに1枚ふえる）。冒険者は立て札に着いた順に、自分に合う依頼を1つ取る
 const boardMax=S=>2+(S.chapter||1);
 const BONUS_COST=20;   // 特別手当：時のかけらを払うと報酬が1.5倍になり、受けてもらいやすくなる
 const QK={
@@ -1751,7 +1751,7 @@ function scoutBoss(S,a){
   S.world.scoutDay=S.day;
 }
 const keysLeft=(S,id)=>{const n=NODES[id]; return n&&n.keys?n.keys.length-(S.world.keysTaken[id]||0):0;};
-const capOf=q=>q.party?3:Infinity, rewardOf=q=>Math.round(QK[q.k].reward*(q.bonus?1.5:1));
+const rewardOf=q=>Math.round(QK[q.k].reward*(q.bonus?1.5:1));
 // 立て札の中身を、いま出せる依頼に合わせる（出せなくなったものは外れる）
 function syncBoard(S){
   const av=questsAvail(S), byId=Object.fromEntries(av.map(q=>[q.id,q]));
@@ -1856,16 +1856,11 @@ function helpEnd(S,a){
   a.helpSite=null; a.rep.back=S.t; a.rep.mood=questDone(S,a)?'calm':'ok'; react(a,'m_'+a.rep.mood); goTo(S,a,CASTLE_DOOR,'castle');
 }
 // ================= おふれ =================
-// 全体へのおふれ：いま挑んでいるダンジョンの攻略（クリアまで固定）と、親玉に挑むかどうか（S.bossGo）
-// 冒険者個別のおふれ：その日だけの指示（S.nom[id]。いまは「休みをとれ」）
+// 全体へのおふれ：立て札に貼る依頼（S.board）。冒険者は立て札に着いた順に、自分に合うものを1つ取る
+// 冒険者個別のおふれ：その日だけの指示（S.nom[id]。「休ませる」か「〜に転職」）
 // 掘る・宝を探す・修行は指示しない。攻略の一環として、性格（style）に合わせて自分でやる
-const bossLock=S=>S.bossDown?'親玉はもう倒した':S.explore<100?'探索100%で解放':null;
 // 転職できるか（学び舎があり、レベルが足り、まだそのジョブでない）
-function jobLock(S,a,job){const J=JOBS[job]; return (S.chapter||1)<J.rank?`王様の位${J.rank}から`:!first(S,J.school)?`${BUILD[J.school].name}が要る`:a.job===job?'もうなっている':!J.from.includes(a.job||null)?`${J.from.map(f=>f?JOBS[f].name:'見習い').join('か')}から`:a.lv<J.minLv?`Lv${J.minLv}から`:a.job===job?'もうなっている':null;}
-function chooseBehest(S,a){
-  if(S.nom[a.id]==='rest')return 'rest';
-  return S.bossGo&&!bossLock(S)?'boss':'explore';
-}
+function jobLock(S,a,job){const J=JOBS[job]; return (S.chapter||1)<J.rank?`王様の位${J.rank}から`:!first(S,J.school)?`${BUILD[J.school].name}が要る`:a.job===job?'もうなっている':!J.from.includes(a.job||null)?`${J.from.map(f=>f?JOBS[f].name:'見習い').join('か')}から`:a.lv<J.minLv?`Lv${J.minLv}から`:null;}
 // ================= 町の外：すべてターン（5分）で進む =================
 // 地点と道。len:通るのに必要なターン risk:1ターンごとに魔物と出くわす確率 zone:出る魔物の顔ぶれ
 const TURN=5, GATE_BY=1060;
@@ -1901,7 +1896,7 @@ const NODES={
 NODES.hall.keys=[['sword','古い剣の柄']]; // 本道の部屋にも、主を倒したあと調べると見つかる品
 const STUDY_NEED=12; // 鍵の品ひとつを見つけるのにかかる手間（人数×ターン）
 for(const id of ['fork','spring','mouth','r1','r2','hall','boss'])NODES[id].ar=0; NODES.fork.app=NODES.mouth.app=true; // app：入口までの野道（見つける前から歩ける）
-// エリア（章ごとに1つずつ進む）。いま挑んでいるのは S.area
+// エリア（方角ごとのダンジョン。攻略の順番は自由）。画面で見ているのは S.area
 const AREAS=[{name:'南の洞窟',bossNode:'boss',short:'洞窟',min:1,dir:'南',door:'mouth',stone:'赤の精霊石'},{name:'東の湿地',bossNode:'sboss',short:'湿地',min:5,dir:'東',door:'sfork',stone:'青の精霊石'},{name:'西の古い街道',bossNode:'kboss',short:'街道',min:10,dir:'西',door:'k0',stone:'緑の精霊石'},{name:'北の雪の山',bossNode:'yboss',short:'雪山',min:15,dir:'北',door:'y0',stone:'白の精霊石',lock:S=>(S.stones||0)>=3},{name:'城の地下',bossNode:'zboss',short:'地下',min:18,dir:'城の下',door:'z0',stone:null,final:true,lock:S=>(S.stones||0)>=4}]; // final：4つの精霊石で開く、最後の戦いの場所 // min：ここで戦える目安のレベル door：入口 stub：まだ中を作っていない
 // いま考えているエリア：外で動いている冒険者の向かったエリア（S._ar）、ふだんは画面で見ているエリア（S.area）
 const CA=S=>S._ar??S.area;
@@ -2148,7 +2143,7 @@ function fightRound(S,F){
       a.out.fight=null;
     }
     if(m.boss){S.bossDown=true; S.justWon=true; S.wonAr=CA(S); for(const a of F.members)goHome(S,a,'親玉を倒して凱旋');}
-    if(m.master&&F.atNode){S.world.master[F.atNode]=true; unit(S,F.members[0]); const g=MASTER_ELEM[S._ar??S.area]||25; S.elem+=g; S.masterElem=(S.masterElem||0)+g; for(const a of F.members)a.rep.masterElem=g;} // 主を倒すと、王様に時のかけら
+    if(m.master&&F.atNode){S.world.master[F.atNode]=true; unit(S,F.members[0]); const g=MASTER_ELEM[CA(S)]||25; S.elem+=g; S.masterElem=(S.masterElem||0)+g; for(const a of F.members)a.rep.masterElem=g;} // 主を倒すと、王様に時のかけら
     F.members=[]; return;
   }
   for(const a of F.members.slice()){
@@ -2273,7 +2268,7 @@ function decide(S,a){
   const block=nid=>masterAlive(S,nid);
   let best=null; const offer=(to,bonus,what,opt)=>{ if(to===id)return; const rt=route(S,id,to,{block,safe:P.safe,...opt}); if(!rt)return; const back=route(S,to,'gate'); if(rt.cost+(back?back.cost:99)+margin+3>left)return; const sc=rt.cost-bonus; if(!best||sc<best.sc)best={sc,rt,what,to}; };
   if(a.behest==='boss'&&S.explore>=100&&!S.bossDown){
-    if((a.quest||{}).k==='final'||winnableP(S,a,bossMon(S),(P.brave?-1:P.safe?.3:0)+(seenMon(S,bossId(S))?0:.15)))offer(AREAS[S.area].bossNode,50,'boss',{boss:true});
+    if((a.quest||{}).k==='final'||winnableP(S,a,bossMon(S),(P.brave?-1:P.safe?.3:0)+(seenMon(S,bossId(S))?0:.15)))offer(AREAS[CA(S)].bossNode,50,'boss',{boss:true});
     else if(!a.rep.shy){for(const x of M){x.rep.shy=true; x.rep.shyNote=M.length>1?'組んでも親玉にはまだ勝てそうにないと見て、腕をみがいた':'親玉にはまだ勝てそうにないと見て、腕をみがいた';}}
   }
   const Q=a.quest||{k:'self'}, qBoost=nid=>(Q.n===nid&&(Q.k==='room'||Q.k==='master'||Q.k==='study'))?60:0;
@@ -2304,7 +2299,6 @@ function decide(S,a){
   moveAlong(S,a,best.rt);
 }
 function endDay(S){
-  S.wallY=S.advs.some(a=>a.rep&&a.rep.shy)&&!S.justWon; // だれかが主や親玉を前に引き下がった：あすは酒場で組んで挑む
   for(const a of S.advs){
     if(!a.rep)continue;
     if(a.state==='home')a.rep.note='時間切れで家を出られなかった';
@@ -2344,7 +2338,7 @@ function endDay(S){
   S.day++; S.phase='report';
 }
 
-// ================= 帰ってきたときの顔・きょうのハイライト・章の小目標 =================
+// ================= 帰ってきたときの顔・きょうのハイライト・小目標 =================
 // 門をくぐるときの顔。star:主や親玉を倒した／近道を開いた happy:成果あり ok:無事 sad:負け越しか傷つき ko:やられた grr:負けず嫌いが負けた
 // 冒険者がほしがる施設（その日の出来事から、いちばん切実なもの）
 function wantOf(S,a){
@@ -2476,7 +2470,6 @@ function goalsOf(S){
 // 章で分けていたころの保存：同じ小目標を達成済みとして引き継ぐ
 function migrateGoals(S){S.goals=S.goals||{}; for(const q of goalsOf(S))if(!S.goals[q.id])for(const o of q.old)if(S.goals[o]){S.goals[q.id]=S.goals[o]; break;}}
 // 小目標の見出し
-const goalLabel=q=>q.ar!=null?AREAS[q.ar].name:(GOAL_GROUPS.find(x=>x[0]===q.g)||[])[1]||'';
 function checkGoals(S){
   S.goals=S.goals||{}; const got=[];
   for(const q of goalsOf(S)){ if(S.goals[q.id])continue; let ok=false; try{ok=!!q.test();}catch(e){} if(ok){S.goals[q.id]=S.day; S.elem+=q.reward; got.push({name:q.name,reward:q.reward,g:q.g,ar:q.ar});} }
@@ -2507,7 +2500,6 @@ function autoCh1(seed){
     const seg=SEGS.filter(g=>S.rough[g.id]&&!S.sites.some(x=>x.seg===g.id)&&Math.abs(g.mid.x-12)<=6).sort((a,b)=>dist(a.mid.x,a.mid.y)-dist(b.mid.x,b.mid.y))[0];
     if(free()&&seg)orderRepair(S,seg);
     for(let n=0;n<6&&free();n++){const L=Object.keys(S.waste).map(k=>k.split(',').map(Number)).filter(([x,y])=>!siteAt(S,x,y)&&!plan.some(q=>q[1]===x&&q[2]===y)).sort((a,b)=>dist(a[0],a[1])-dist(b[0],b[1])); if(!L.length)break; orderClear(S,L[0][0],L[0][1]);}
-    S.bossGo=S.explore>=100&&!S.bossDown;
     startDay(S); tick(S,2000);
   }
   S.found[1]=true; S.area=focusArea(S); S.rng=Math.random; return S; // ここから先は毎回ちがう展開に
@@ -3471,7 +3463,6 @@ function updVoice(now){
 
 /* ---------- HUD とパネル ---------- */
 const hm=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
-const daypart=t=>t<400?'夜明け':t<660?'朝':t<900?'昼':t<1040?'午後':t<1125?'夕暮れ':'夜';
 function updateHud(){
   $('day').textContent=S.day; $('clock').textContent=hm(S.t);
   const pc=Math.max(0,Math.min(100,(S.t-DAY_START)/(DAY_END-DAY_START)*100));
@@ -3568,12 +3559,6 @@ function renderPanel(){
 // 冒険者パネル。タブの並びは人数が変わったときだけ作り直し、中身は毎回更新する（横スクロールの位置を保つ）
 let pickAdv=0;
 // おふれの名前と中身（立て札・冒険者パネルで共通）
-const BH={
-  explore:{get name(){return `${AREAS[S.area].name}を攻略せよ`;},desc:'道や部屋を調べ、魔物と戦って時のかけらを持ち帰る。合間に掘るか、宝を探すか、腕をみがくかは、それぞれの性格とその日の気分しだい。'},
-  boss:{name:'親玉に挑め',desc:'いちばん奥の、親玉の間をめざす。勝ち目がないと見た冒険者は、手前で腕をみがく。'},
-  rest:{name:'休みをとれ',desc:'その日は家で休んで、やる気を回復する。'},
-};
-const STYLE={mine:'時のかけらを掘る',treasure:'宝を探す',train:'腕をみがく'};
 const mini=a=>`<span class="tk"><img src="${faceURL(a)}" alt="">${a.name}</span>`;
 // 立て札：張り出したおふれと、それを受けた冒険者
 function boardHTML(){
@@ -3801,7 +3786,6 @@ function hintsFor(rep){
   if(rep){const w=rep.advs.filter(a=>a.wish); if(w.length){const a=w[0], t=Object.keys(a.wish)[0]; h.push(`${a.name}が${a.wish[t]}を欲しがっておりました。`);}}
   return h;
 }
-function stepBar(n){const L=['報告書','夜明け','きょうの指示'];return `<div class="steps">${L.map((l,i)=>`<span class="${i===n?'on':''}">${i+1} ${l}</span>`).join('')}</div>`;}
 // 1. きのうの報告書 → 2. 日付の演出 → 3. きょうの指示
 const faceCache={};
 // 報告書用の顔アイコン（12×12のドット絵）
@@ -3947,7 +3931,7 @@ function cardHTML(r,day,rows){
 }
 // ---------- 報告書：探索の地図 ----------
 // 行ったことのある場所だけを描く。道は安全度で線が変わり、きょう初めて歩いた道は金色で目立たせる
-// 1章（南の洞窟）は城門から下へ、2章（東の湿地）は城門から右へ進む
+// 地図の向き：南の洞窟は城門から下へ、東の湿地は城門から右へ進む（ほかのエリアは MAPXY のとおり）
 const MAPXY={fork:[92,66],spring:[84,136],mouth:[150,48],r1:[200,78],r2:[236,128],hall:[288,90],boss:[306,154],
   lodge:[36,98],drip:[238,32],forge:[168,162],nest:[306,42],
   sfork:[78,104],hut:[92,44],s1:[150,140],s2:[206,86],s3:[262,126],sboss:[314,74],
@@ -4016,11 +4000,6 @@ function logBoxHTML(rep){
   const G=rep.goalsNew||[];
   return `<div class="log-sec"><h4 class="sec">そのほかのできごと</h4>${rows.length?`<ul class="loglist">${rows.join('')}</ul>`:'<p class="rc-note">ほかに知らせはありません。</p>'}</div>
     ${G.length?`<div class="goalgot" id="rpGoals"><b>小目標を達成 <small>${rep.goalsDone}/${rep.goalsAll}</small></b>${G.map((q,i)=>`<span style="--i:${i}">${q.ar!=null&&q.ar===(rep.area||0)?'':`${q.ar!=null?AREAS[q.ar].short:(GOAL_GROUPS.find(x=>x[0]===q.g)||[])[1]||''}：`}${q.name}<em>+${q.reward}</em></span>`).join('')}</div>`:''}`;
-}
-function hlHTML(rep){
-  if(!rep.hl)return ''; const L=rep.hl.slice(0,3);
-  if(!L.length)return '<ul class="hl"><li class="quiet">静かな一日でした</li></ul>';
-  return `<ul class="hl">${L.map(h=>`<li class="${h.big?'big':''} ${h.bad?'bad':''}" ${h.id!==undefined?`data-go="${h.id}"`:''}>${h.txt}</li>`).join('')}</ul>`;
 }
 function openReport(opts={}){
   const rep=S.lastReport;
@@ -4287,7 +4266,6 @@ const TIPS=[ // [id, 出す条件, せりふ]。一度出したら二度は出�
   ['field', ()=>!openAreas(S).length, 'まだダンジョンはひとつも見つかっていません。「南のほうを探索する」などを貼ると、冒険者が野原を歩いて入口を探します。見つけたら、まず知らせに戻ってきますよ。'],
   ['found', ()=>openAreas(S).length>0, 'ダンジョンの入口がわかりました。きょうから「〇〇を調べよ【南の洞窟】」のように、中の依頼を出せます。親玉を倒すと精霊石が手に入り、王様の位が上がります。'],
   ['all3', ()=>(S.stones||0)>=3, '3つの精霊石の力で、北の山道をふさいでいた岩が崩れました！ 「北のほうを探索する」を出せます。雪の山は寒さがこたえますから、よろいを用意してあげてください。'],
-  ['all4', ()=>(S.stones||0)>=4, '4つの精霊石がそろいました。……この先の峠の砦は、まだ準備中だそうです。'],
   ['north', ()=>(S.stones||0)>0&&(S.stones||0)<3, '北の山道は、まだ岩でふさがっているそうです。精霊石がもっと集まれば、道が開けるかもしれません。'],
   ['carp', ()=>S.day>=2, '大工へのおふれは「町を見て、おふれを出す」から。荒れ地を片づけると時のかけらが出てきますし、空き地には建物を建てられます。'],
   ['shop', ()=>first(S,'weapon')||first(S,'armor'), '店が建ちました。町で店を押すと、系統ごとに投資できます。どれを伸ばすかは王様しだい。冒険者は自分のお金で、相手に合う物を買って持ち替えます。'],
@@ -4452,6 +4430,7 @@ function loadGame(d){
   if(!L.ex){const ch=L.chapter||1; // 章で進んでいたころの保存：南を攻略済みなら東の湿地は見つけたことにする
     L.found=[true,ch>=2,false]; L.ex=ch>=2?[100,L.explore||0,0]:[L.explore||0,0,0]; L.down=ch>=2?[true,!!L.bossDown,false]:[!!L.bossDown,false,false]; L.go=[false,false,false]; L.stones=ch-1; L.area=ch>=2?1:0; delete L.explore; delete L.bossDown; delete L.bossGo;}
   for(const k of ['ex','down','go','found'])if(L[k])while(L[k].length<AREAS.length)L[k].push(k==='ex'?0:false); // エリアがふえたぶん
+  if((L.stones||0)>=4&&!L.found[4]){L.found[4]=true; L.ex[4]=100;} // 城の地下ができる前に4つそろえていた保存：扉を開けておく
   for(const k in base)if(L[k]===undefined)L[k]=base[k]; // 古い保存にない項目は、はじめの値で埋める
   L.world=Object.assign(newWorld(),L.world||{}); L.rng=Math.random; L.fx=[]; L.fights=[];
   L.stock.staff=L.stock.staff||0; L.keys.staff=L.keys.staff||0;
