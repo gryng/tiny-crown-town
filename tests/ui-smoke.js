@@ -4,8 +4,22 @@
 // three が入っていれば、CDN のかわりにそれを使うので、ネットがなくても町の3Dまで確かめられる
 // 画面写真は tests/out/ に保存する（目で見て確かめる用。リポジトリには入れない）
 // 使う開発用の入口（window.__tct）：S skip(n) end() rep() … ファイルを分けても残すこと
-const {chromium}=require('playwright'), path=require('path'), fs=require('fs');
-const URL_='file://'+path.join(__dirname,'..','index.html'), OUT=path.join(__dirname,'out'); fs.mkdirSync(OUT,{recursive:true});
+const {chromium}=require('playwright'), path=require('path'), fs=require('fs'), http=require('http');
+const ROOT=path.join(__dirname,'..'), OUT=path.join(__dirname,'out'); fs.mkdirSync(OUT,{recursive:true});
+const MIME={'.html':'text/html;charset=utf-8','.js':'application/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
+function startServer(){
+  return new Promise(res=>{
+    const srv=http.createServer((req,r)=>{
+      const u=decodeURIComponent((req.url||'/').split('?')[0]);
+      const fp=path.join(ROOT,u==='/'?'index.html':u);
+      if(!fp.startsWith(ROOT)||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){r.writeHead(404); r.end(); return;}
+      r.writeHead(200,{'Content-Type':MIME[path.extname(fp)]||'application/octet-stream'});
+      fs.createReadStream(fp).pipe(r);
+    });
+    srv.listen(0,'127.0.0.1',()=>res({srv,url:`http://127.0.0.1:${srv.address().port}/index.html`}));
+  });
+}
+let URL_='';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function run(W,H){
   const b=await chromium.launch(), ctx=await b.newContext({viewport:{width:W,height:H}}), p=await ctx.newPage(), errs=[], steps=[];
@@ -29,6 +43,7 @@ async function run(W,H){
   await step('エンディング',async()=>{await p.evaluate(()=>{window.__tct.S.ending={day:99}; window.__tct.end();}); await wait(6000); await shot('ending1'); await click('#ecSkip'); await wait(15000); await shot('ending2'); if(!await visible('#ecTitle'))throw new Error('「タイトルへ」が出ない');});
   await b.close(); if(no3d)steps.push('△ 3D表示のライブラリ（three.js）を読み込めなかった。ネットにつながらない環境では、町の3Dなしで確かめたことになる'); return {steps,errs};
 }
-(async()=>{let bad=0;
-  for(const [W,H] of [[1280,800],[390,844]]){const {steps,errs}=await run(W,H); console.log(`\n== ${W}×${H}\n`+steps.join('\n')+(errs.length?'\nエラー：\n'+errs.join('\n'):'\nエラーなし')); bad+=steps.filter(s=>s.startsWith('✗')).length+errs.length;}
+(async()=>{let bad=0; const {srv,url}=await startServer(); URL_=url;
+  try{for(const [W,H] of [[1280,800],[390,844]]){const {steps,errs}=await run(W,H); console.log(`\n== ${W}×${H}\n`+steps.join('\n')+(errs.length?'\nエラー：\n'+errs.join('\n'):'\nエラーなし')); bad+=steps.filter(s=>s.startsWith('✗')).length+errs.length;}}
+  finally{srv.close();}
   console.log(bad?`\n✗ 問題 ${bad} 件`:'\n✓ すべて通りました'); process.exit(bad?1:0);})();
