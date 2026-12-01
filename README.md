@@ -15,6 +15,17 @@
 - `/*SIM-START*/` 〜 `/*SIM-END*/` — ゲームロジック（バランス調整済み。描画からは読むだけ）
 - それ以降 — HD-2D描画（three.js / WebGL2）、HUD、報告書
 
+## テスト
+
+```
+npm install
+npx playwright install chromium
+node tests/autoplay.js   # 自動プレイ：決まった種で10回エンディングまで遊ばせ、tests/baseline.json と完全に一致するかを見る
+node tests/ui-smoke.js   # 画面の通しテスト：PC幅とスマホ幅で主な画面をたどり、エラーがないかを見る（写真は tests/out/）
+```
+
+しくみ（バランスなど）を意図して変えたときだけ、`node tests/autoplay.js --update` で基準値を書き直す。
+
 ## バージョン
 
 - v0.19.6 — 「大工が自分で」のラベルを見やすく。冒険者が報告書のひと言で、町にほしい施設をねだる（武器屋・防具屋・診療所・公園・酒場・白魔法の学院）

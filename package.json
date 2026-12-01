@@ -1,0 +1,14 @@
+{
+  "name": "tiny-crown-town",
+  "private": true,
+  "description": "Tiny Crown Town のテスト用（ゲーム本体はビルドなしでそのまま動く）",
+  "scripts": {
+    "test": "node tests/autoplay.js && node tests/ui-smoke.js",
+    "test:sim": "node tests/autoplay.js",
+    "test:ui": "node tests/ui-smoke.js"
+  },
+  "devDependencies": {
+    "playwright": "1.48.2",
+    "three": "0.170.0"
+  }
+}
